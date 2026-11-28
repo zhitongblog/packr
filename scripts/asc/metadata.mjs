@@ -154,7 +154,7 @@ All processing runs 100% locally on the Mac with zero network or account require
 export const platforms = {
   MAC_OS: {
     versionString: '0.5.0',
-    buildVersion: '1',
+    buildVersion: '2',
     copyright: '© 2026 doaipm',
   },
 };

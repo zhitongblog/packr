@@ -29,10 +29,5 @@
 	     saves created or converted archives via the save dialog. -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
-
-	<!-- Allow seamless "Extract here" and multi-volume archive reading inside
-	     the user's Downloads folder without an extra folder-picker prompt. -->
-	<key>com.apple.security.files.downloads.read-write</key>
-	<true/>
 </dict>
 </plist>

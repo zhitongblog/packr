@@ -54,6 +54,10 @@ pub enum Level {
 #[derive(Debug, Default, Clone)]
 pub struct ListOptions {
     pub password: Option<String>,
+    /// Optional explicit filename encoding override (e.g. `"gbk"`, `"shift_jis"`,
+    /// `"big5"`, `"euc-kr"`, `"utf-8"`, `"windows-1252"`). `None` or `"auto"`
+    /// uses automatic detection.
+    pub encoding: Option<String>,
 }
 
 /// Default cap when reading an entry into memory (4 MiB).
@@ -68,6 +72,8 @@ pub struct ReadOptions {
     pub offset: u64,
     /// Maximum number of bytes to return (default 4 MiB).
     pub max_bytes: u64,
+    /// Optional explicit filename encoding override (must match listing if set).
+    pub encoding: Option<String>,
 }
 
 impl Default for ReadOptions {
@@ -76,6 +82,7 @@ impl Default for ReadOptions {
             password: None,
             offset: 0,
             max_bytes: DEFAULT_READ_MAX_BYTES,
+            encoding: None,
         }
     }
 }
@@ -107,6 +114,8 @@ pub struct ExtractOptions {
     /// top-level folder (or a single file), extract directly into `dest`
     /// without creating a redundant `dest/<stem>/<stem>/` wrapper.
     pub smart: bool,
+    /// Optional explicit filename encoding override (e.g. `"gbk"`, `"shift_jis"`).
+    pub encoding: Option<String>,
 }
 
 impl ExtractOptions {
@@ -119,6 +128,7 @@ impl ExtractOptions {
             match_mode: MatchMode::Auto,
             keep_broken: false,
             smart: false,
+            encoding: None,
         }
     }
 
@@ -522,6 +532,7 @@ pub fn extract(
             path,
             &ListOptions {
                 password: opts.password.clone(),
+                encoding: opts.encoding.clone(),
             },
         )?;
         let effective_dest = smart_dest(&info.path, &opts.dest, &info.entries, !opts.overwrite);
@@ -828,6 +839,7 @@ pub fn remove(
         archive,
         &ListOptions {
             password: opts.password.clone(),
+            encoding: None,
         },
     )?;
     let total_entries = info.entries.len() as u64;
@@ -1117,6 +1129,7 @@ pub fn grep(
                 path,
                 &ListOptions {
                     password: opts.password.clone(),
+                    encoding: None,
                 },
             )?;
             let size_unknown_ok = matches!(
@@ -1139,6 +1152,7 @@ pub fn grep(
                         password: opts.password.clone(),
                         offset: 0,
                         max_bytes: max_file_size,
+                        encoding: None,
                     },
                 )?;
                 let mut cursor = std::io::Cursor::new(&content.bytes);
@@ -1196,6 +1210,7 @@ pub fn rename(
         archive,
         &ListOptions {
             password: opts.password.clone(),
+            encoding: None,
         },
     )?;
     let from_prefix = format!("{from_clean}/");
@@ -1333,6 +1348,7 @@ pub fn hash(
                 path,
                 &ListOptions {
                     password: opts.password.clone(),
+                    encoding: None,
                 },
             )?;
             for entry in &info.entries {
@@ -1356,6 +1372,7 @@ pub fn hash(
                         password: opts.password.clone(),
                         offset: 0,
                         max_bytes: 64 * 1024 * 1024,
+                        encoding: None,
                     },
                 )?;
                 let mut cursor = std::io::Cursor::new(&content.bytes);
@@ -1381,6 +1398,7 @@ pub fn hash(
             path,
             &ListOptions {
                 password: opts.password.clone(),
+                encoding: None,
             },
         ) {
             let seen: HashSet<String> = entries.iter().map(|e| e.path.clone()).collect();
@@ -1485,12 +1503,14 @@ pub fn diff(
         left,
         &ListOptions {
             password: opts.left_password.clone(),
+            encoding: None,
         },
     )?;
     let right_info = list(
         right,
         &ListOptions {
             password: opts.right_password.clone(),
+            encoding: None,
         },
     )?;
     let selector = opts.selector();
@@ -1532,6 +1552,7 @@ pub fn diff(
                     password: pw.clone(),
                     offset: 0,
                     max_bytes: cap,
+                    encoding: None,
                 },
             ) {
                 Ok(c) => Ok(Some(c.bytes)),

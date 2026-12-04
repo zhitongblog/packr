@@ -26,14 +26,14 @@ fn open_reader(path: &Path, fmt: Format) -> Result<Box<dyn Read>> {
     })
 }
 
-pub fn list(path: &Path, fmt: Format, _opts: &ListOptions) -> Result<ArchiveInfo> {
+pub fn list(path: &Path, fmt: Format, opts: &ListOptions) -> Result<ArchiveInfo> {
     let set = VolumeSet::inspect(path);
     let reader = open_reader(path, fmt)?;
     let mut archive = tar::Archive::new(reader);
     let mut entries = Vec::new();
     let mut total_size = 0u64;
 
-    let mut names = NameDecoder::new();
+    let mut names = NameDecoder::with_override(opts.encoding.as_deref())?;
     for entry in archive.entries()? {
         let entry = entry?;
         let is_dir = entry.header().entry_type().is_dir();
@@ -89,7 +89,7 @@ pub fn extract(
     };
 
     let mut guard = DestGuard::new(&opts.dest);
-    let mut names = NameDecoder::new();
+    let mut names = NameDecoder::with_override(opts.encoding.as_deref())?;
     for (i, entry) in archive.entries()?.enumerate() {
         let mut entry = entry?;
         let idx = i as u64 + 1;
@@ -205,7 +205,7 @@ pub fn read_entry(
     let mut archive = tar::Archive::new(reader);
     let target = entry_path.replace('\\', "/");
     let target = target.trim_start_matches("./").trim_end_matches('/');
-    let mut names = NameDecoder::new();
+    let mut names = NameDecoder::with_override(opts.encoding.as_deref())?;
 
     for entry in archive.entries()? {
         let mut entry = entry?;

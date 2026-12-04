@@ -3,6 +3,31 @@
 All notable changes to Ziplark are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.7.0] — 2026-12
+
+The manual filename encoding override, Password Manager with auto-try, and Windows Winget release.
+
+### Added
+- **Manual filename encoding override (GUI dropdown, CLI `--encoding` / `--codepage`, MCP `encoding`).**
+  Switch between `Auto`, `UTF-8`, `GBK` (`cp936`), `Big5` (`cp950`), `Shift-JIS` (`cp932`),
+  `EUC-KR` (`cp949`), `Windows-1252`, `Windows-1251`, and `IBM866` on the fly to fix
+  garbled legacy ZIP and tar filenames across platforms.
+- **Local Password Manager with auto-try (Desktop GUI).**
+  Save frequently used archive passwords locally (with show/hide & per-entry delete) and
+  optionally remember verified passwords on unlock. When opening, previewing, verifying, or
+  extracting encrypted RAR/ZIP/7z archives, Ziplark silently tries saved passwords before
+  prompting.
+- **Windows Winget manifest generator (`scripts/generate-winget.sh`).**
+  Generates Winget 1.6.0 manifests (`Ziplark.Ziplark`) with exact SHA-256 checksums for
+  submitting releases to `microsoft/winget-pkgs`.
+
+### Fixed
+- **Data-encrypted RAR/ZIP/7z password prompt (#2).**
+  Prompt reliably for a password when extracting, previewing, or verifying archives whose
+  file data is encrypted even when headers are unencrypted.
+- **Mac App Store build (`build 2`).**
+  Removed unused downloads entitlement for App Store compliance.
+
 ## [0.6.0] — 2026-11
 
 The archive diff, in-archive rename/move, split-volume creation, checksum manifest & macOS `.pkg`/`.xar` release.

@@ -6,3 +6,4 @@ node_modules
 /dist-mas
 *.provisionprofile
 .DS_Store
+.gstack/

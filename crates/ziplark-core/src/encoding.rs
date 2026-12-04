@@ -42,6 +42,38 @@ pub struct NameDecoder {
     locked: Option<&'static Encoding>,
     /// This machine's code page, used when detection comes back non-CJK.
     fallback: Option<&'static Encoding>,
+    /// Explicit user-selected encoding override (e.g. `"gbk"`, `"shift_jis"`).
+    /// When set, non-ASCII bytes are decoded strictly with this encoding
+    /// instead of running auto-detection.
+    forced: Option<&'static Encoding>,
+}
+
+/// Resolve a user-supplied filename encoding label (e.g. `"gbk"`, `"cp936"`,
+/// `"shift_jis"`, `"big5"`, `"euc-kr"`, `"utf-8"`, `"windows-1252"`, `"auto"`).
+///
+/// Returns `Ok(None)` for empty strings or `"auto"` (use automatic detection).
+pub fn resolve_encoding(label: &str) -> crate::Result<Option<&'static Encoding>> {
+    let trimmed = label.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
+        return Ok(None);
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let enc = match lower.as_str() {
+        "cp936" | "ms936" => Some(encoding_rs::GBK),
+        "cp950" | "ms950" => Some(encoding_rs::BIG5),
+        "cp932" | "ms932" => Some(encoding_rs::SHIFT_JIS),
+        "cp949" | "ms949" => Some(encoding_rs::EUC_KR),
+        "cp1252" => Some(encoding_rs::WINDOWS_1252),
+        "cp1251" => Some(encoding_rs::WINDOWS_1251),
+        "cp866" => Some(encoding_rs::IBM866),
+        _ => Encoding::for_label(lower.as_bytes()),
+    };
+    match enc {
+        Some(e) => Ok(Some(e)),
+        None => Err(crate::Error::other(format!(
+            "unsupported filename encoding: '{trimmed}'"
+        ))),
+    }
 }
 
 impl Default for NameDecoder {
@@ -55,6 +87,23 @@ impl NameDecoder {
         Self::with_fallback(system_code_page())
     }
 
+    /// Build a decoder with an optional explicit encoding override (e.g. from
+    /// `--encoding gbk` or the desktop GUI's encoding dropdown). `None` or
+    /// `"auto"` falls back to automatic detection.
+    pub fn with_override(label: Option<&str>) -> crate::Result<Self> {
+        let forced = match label {
+            Some(l) => resolve_encoding(l)?,
+            None => None,
+        };
+        Ok(Self {
+            detector: EncodingDetector::new(),
+            saw_legacy: false,
+            locked: forced,
+            fallback: system_code_page().filter(|e| is_cjk(e)),
+            forced,
+        })
+    }
+
     /// Same, with the machine code page supplied explicitly. Tests use this so
     /// they don't depend on the locale of whoever runs them.
     pub fn with_fallback(fallback: Option<&'static Encoding>) -> Self {
@@ -63,6 +112,7 @@ impl NameDecoder {
             saw_legacy: false,
             locked: None,
             fallback: fallback.filter(|e| is_cjk(e)),
+            forced: None,
         }
     }
 
@@ -83,6 +133,12 @@ impl NameDecoder {
 
     /// Decode one raw name.
     pub fn decode(&mut self, raw: &[u8]) -> String {
+        if let Some(forced) = self.forced {
+            if raw.is_ascii() {
+                return String::from_utf8_lossy(raw).into_owned();
+            }
+            return forced.decode(raw).0.into_owned();
+        }
         if let Ok(s) = std::str::from_utf8(raw) {
             return s.to_string();
         }
@@ -286,5 +342,21 @@ mod tests {
         assert_eq!(locale_encoding("ko_KR.UTF-8"), Some(encoding_rs::EUC_KR));
         assert_eq!(locale_encoding("en_US.UTF-8"), None);
         assert_eq!(locale_encoding(""), None);
+    }
+
+    #[test]
+    fn explicit_override_decodes_short_legacy_names() {
+        let raw = enc(encoding_rs::EUC_KR, "한글파일.txt");
+        let mut d = NameDecoder::with_override(Some("cp949")).unwrap();
+        assert_eq!(d.decode(&raw), "한글파일.txt");
+
+        let gbk_raw = enc(encoding_rs::GBK, "测试.txt");
+        let mut d2 = NameDecoder::with_override(Some("gbk")).unwrap();
+        assert_eq!(d2.decode(&gbk_raw), "测试.txt");
+
+        let mut d_auto = NameDecoder::with_override(Some("auto")).unwrap();
+        assert_eq!(d_auto.decode(b"ascii.txt"), "ascii.txt");
+
+        assert!(NameDecoder::with_override(Some("not-a-real-encoding")).is_err());
     }
 }

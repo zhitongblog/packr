@@ -107,6 +107,15 @@ const I18N = {
     shell_desc: 'Add "Extract here with Ziplark" and "Compress to ZIP with Ziplark" to your OS file manager.',
     btn_remove: "Remove",
     btn_install: "Enable",
+    btn_vault: "Passwords",
+    enc_auto: "Encoding: Auto",
+    pw_remember: "Save to Password Manager (auto-try next time)",
+    vault_title: "Password Manager",
+    vault_desc: "Saved passwords are stored locally on this device and tried automatically when opening or extracting encrypted archives.",
+    vault_placeholder: "Add a password…",
+    btn_add: "Add",
+    btn_show_pw: "Show",
+    btn_hide_pw: "Hide",
   },
   "zh-CN": {
     tagline: "免费 · 极速 · 全格式归档工具",
@@ -163,6 +172,15 @@ const I18N = {
     shell_desc: "在系统文件管理器右键菜单中添加“使用 Ziplark 解压到此处”与“使用 Ziplark 压缩为 ZIP”。",
     btn_remove: "移除",
     btn_install: "启用右键菜单",
+    btn_vault: "密码本",
+    enc_auto: "编码: 自动识别",
+    pw_remember: "保存到密码本（下次自动尝试解锁）",
+    vault_title: "密码本管理",
+    vault_desc: "密码仅保存在本机，打开或解压加密压缩包时会自动依次尝试解锁。",
+    vault_placeholder: "输入常用解压密码…",
+    btn_add: "添加",
+    btn_show_pw: "显示",
+    btn_hide_pw: "隐藏",
   },
   "zh-TW": {
     tagline: "免費 · 極速 · 全格式封存工具",
@@ -525,12 +543,119 @@ $("btn-cancel").onclick = async () => {
 
 const wasCancelled = (err) => String(err).toLowerCase().includes("cancelled");
 
+/* ---------- Password Manager (Vault) ---------- */
+const VAULT_KEY = "ziplark-pw-vault";
+let vaultShowPlain = false;
+
+function getSavedPasswords() {
+  try {
+    const raw = localStorage.getItem(VAULT_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === "string" && x.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setSavedPasswords(list) {
+  const unique = [];
+  for (const p of list) {
+    if (typeof p === "string" && p.length > 0 && !unique.includes(p)) unique.push(p);
+  }
+  try {
+    localStorage.setItem(VAULT_KEY, JSON.stringify(unique));
+  } catch { /* ignore quota errors */ }
+  return unique;
+}
+
+function savePasswordToVault(pw) {
+  if (!pw) return;
+  const list = getSavedPasswords();
+  if (!list.includes(pw)) setSavedPasswords([pw, ...list]);
+}
+
+function renderVaultModal() {
+  const box = $("vault-list");
+  if (!box) return;
+  const list = getSavedPasswords();
+  box.innerHTML = "";
+  if (list.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "vault-empty";
+    empty.textContent = "No saved passwords yet.";
+    box.appendChild(empty);
+  } else {
+    for (const pw of list) {
+      const row = document.createElement("div");
+      row.className = "vault-row";
+      const span = document.createElement("span");
+      span.textContent = vaultShowPlain ? pw : "•".repeat(Math.min(pw.length, 16));
+      const del = document.createElement("button");
+      del.className = "vault-del";
+      del.title = "Remove";
+      del.textContent = "×";
+      del.onclick = () => {
+        setSavedPasswords(getSavedPasswords().filter((x) => x !== pw));
+        renderVaultModal();
+      };
+      row.appendChild(span);
+      row.appendChild(del);
+      box.appendChild(row);
+    }
+  }
+  if ($("vault-toggle-vis")) {
+    $("vault-toggle-vis").textContent = vaultShowPlain ? "Hide" : "Show";
+  }
+}
+
+if ($("btn-vault")) {
+  $("btn-vault").onclick = () => {
+    vaultShowPlain = false;
+    renderVaultModal();
+    $("vault-modal").classList.remove("hidden");
+    $("vault-input")?.focus();
+  };
+}
+if ($("vault-add")) {
+  const doAdd = () => {
+    const inp = $("vault-input");
+    const val = inp?.value || "";
+    if (!val) { inp?.focus(); return; }
+    savePasswordToVault(val);
+    inp.value = "";
+    renderVaultModal();
+  };
+  $("vault-add").onclick = doAdd;
+  if ($("vault-input")) {
+    $("vault-input").onkeydown = (e) => {
+      if (e.key === "Enter") doAdd();
+      if (e.key === "Escape") $("vault-modal").classList.add("hidden");
+    };
+  }
+}
+if ($("vault-toggle-vis")) {
+  $("vault-toggle-vis").onclick = () => {
+    vaultShowPlain = !vaultShowPlain;
+    renderVaultModal();
+  };
+}
+if ($("vault-clear")) {
+  $("vault-clear").onclick = () => {
+    setSavedPasswords([]);
+    renderVaultModal();
+  };
+}
+if ($("vault-close")) {
+  $("vault-close").onclick = () => $("vault-modal").classList.add("hidden");
+}
+
 /* ---------- modals ---------- */
 function askPassword(message) {
   return new Promise((resolve) => {
-    const modal = $("pw-modal"), input = $("pw-input");
+    const modal = $("pw-modal"), input = $("pw-input"), saveCb = $("pw-save");
     $("pw-modal-msg").textContent = message || "This archive is encrypted.";
     input.value = "";
+    if (saveCb) saveCb.checked = false;
     modal.classList.remove("hidden");
     input.focus();
     const done = (val) => {
@@ -540,7 +665,7 @@ function askPassword(message) {
     };
     const submit = () => {
       if (!input.value) { input.focus(); return; }
-      done(input.value);
+      done({ password: input.value, save: Boolean(saveCb?.checked) });
     };
     $("pw-ok").onclick = submit;
     $("pw-cancel").onclick = () => done(null);
@@ -573,22 +698,41 @@ function isPwError(err) {
 
 const PW_ABORT = Symbol("pw-abort");
 
-/// Run an archive operation against `currentArchive`, automatically prompting
-/// for a password (and caching it on `currentArchive.password`) whenever an
-/// encrypted entry requires one or a wrong password was entered.
+/// Run an archive operation against `currentArchive`, automatically trying
+/// saved passwords from the Password Manager before prompting the user, and
+/// caching the working password on `currentArchive.password`.
 async function callWithPassword(busyMsg, invokeFn) {
   if (!currentArchive) throw PW_ABORT;
+  const tried = new Set();
+  if (currentArchive.password) tried.add(currentArchive.password);
+  let pendingSave = false;
+  let usedVault = false;
+
   for (;;) {
     busy(true, busyMsg);
     try {
-      return await invokeFn(currentArchive.password);
+      const res = await invokeFn(currentArchive.password);
+      if (pendingSave && currentArchive.password) savePasswordToVault(currentArchive.password);
+      if (usedVault) toast("Unlocked with saved password", "ok");
+      return res;
     } catch (err) {
       if (wasCancelled(err)) throw err;
       if (isPwError(err)) {
+        pendingSave = false;
+        const nextSaved = getSavedPasswords().find((p) => !tried.has(p));
+        if (nextSaved) {
+          tried.add(nextSaved);
+          currentArchive.password = nextSaved;
+          usedVault = true;
+          continue;
+        }
+        usedVault = false;
         busy(false);
-        const pw = await askPassword(String(err));
-        if (pw === null) throw PW_ABORT;
-        currentArchive.password = pw;
+        const ans = await askPassword(String(err));
+        if (ans === null) throw PW_ABORT;
+        tried.add(ans.password);
+        currentArchive.password = ans.password;
+        pendingSave = ans.save;
         continue;
       }
       throw err;
@@ -599,23 +743,42 @@ async function callWithPassword(busyMsg, invokeFn) {
 }
 
 /* ---------- OPEN / EXTRACT ---------- */
-async function openArchive(path, keepStack = false, initialPassword = null) {
+async function openArchive(path, keepStack = false, initialPassword = null, initialEncoding = null) {
   if (!keepStack) archiveStack = [];
   switchView("open");
   busy(true, "Reading archive…");
   let password = initialPassword;
+  const encoding = initialEncoding || null;
+  const tried = new Set();
+  if (password) tried.add(password);
+  let pendingSave = false;
+  let usedVault = false;
   try {
     let info;
     for (;;) {
       try {
-        info = await invoke("list_archive", { path, password });
+        info = await invoke("list_archive", { path, password, encoding });
+        if (pendingSave && password) savePasswordToVault(password);
+        if (usedVault) toast("Unlocked with saved password", "ok");
         break;
       } catch (err) {
         if (wasCancelled(err)) return;
         if (isPwError(err)) {
+          pendingSave = false;
+          const nextSaved = getSavedPasswords().find((p) => !tried.has(p));
+          if (nextSaved) {
+            tried.add(nextSaved);
+            password = nextSaved;
+            usedVault = true;
+            continue;
+          }
+          usedVault = false;
           busy(false);
-          password = await askPassword(String(err));
-          if (password === null) return;       // user cancelled
+          const ans = await askPassword(String(err));
+          if (ans === null) return;       // user cancelled
+          tried.add(ans.password);
+          password = ans.password;
+          pendingSave = ans.save;
           busy(true, "Reading archive…");
         } else {
           throw err;
@@ -625,16 +788,28 @@ async function openArchive(path, keepStack = false, initialPassword = null) {
     currentArchive = {
       path: info.path || path,
       password,
+      encoding,
       format: info.format,
       volumes: info.volumes,
       encrypted: Boolean(info.encrypted),
     };
+    if ($("encoding-select")) {
+      $("encoding-select").value = encoding || "auto";
+    }
     renderArchive(info);
   } catch (err) {
     toast(String(err), "err");
   } finally {
     busy(false);
   }
+}
+
+if ($("encoding-select")) {
+  $("encoding-select").onchange = async (e) => {
+    if (!currentArchive) return;
+    const val = e.target.value === "auto" ? null : e.target.value;
+    await openArchive(currentArchive.path, true, currentArchive.password, val);
+  };
 }
 
 function renderArchive(info) {
@@ -985,6 +1160,7 @@ async function openNestedEntry(entryPath) {
         path: currentArchive.path,
         entry: entryPath,
         password,
+        encoding: currentArchive.encoding,
       })
     );
     archiveStack.push({ ...currentArchive });
@@ -1007,6 +1183,7 @@ async function previewEntry(entryPath) {
         path: currentArchive.path,
         entry: entryPath,
         password,
+        encoding: currentArchive.encoding,
       })
     );
     currentPreviewEntry = entryPath;
@@ -1075,6 +1252,7 @@ async function extractArchiveHere() {
         path: currentArchive.path,
         password,
         keepBroken: false,
+        encoding: currentArchive.encoding,
       })
     );
     const show = {
@@ -1133,6 +1311,7 @@ async function runExtract(dest, opts = {}) {
           exact,
           keepBroken,
           smart,
+          encoding: currentArchive.encoding,
         })
     );
     const failed = r.failed?.length ?? 0;
@@ -1203,7 +1382,11 @@ async function testArchive() {
   if (!currentArchive) return;
   try {
     const r = await callWithPassword("Verifying…", (password) =>
-      invoke("test_archive", { path: currentArchive.path, password })
+      invoke("test_archive", {
+        path: currentArchive.path,
+        password,
+        encoding: currentArchive.encoding,
+      })
     );
     if (r.ok) {
       toast(`Integrity OK — ${r.entries_tested} entries verified`, "ok");

@@ -145,6 +145,7 @@ pub fn extract(path: &Path, opts: &ExtractOptions, progress: ProgressFn) -> Resu
         Format::Rar,
         &ListOptions {
             password: opts.password.clone(),
+            encoding: opts.encoding.clone(),
         },
     )?;
     if let (Some(missing), false) = (&info.missing_volume, opts.keep_broken) {

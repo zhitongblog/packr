@@ -182,11 +182,13 @@ async fn list_archive(
     running: State<'_, Arc<Running>>,
     path: String,
     password: Option<String>,
+    encoding: Option<String>,
 ) -> Result<ArchiveInfo, String> {
     let password = password.filter(|p| !p.is_empty());
+    let encoding = encoding.filter(|e| !e.is_empty() && !e.eq_ignore_ascii_case("auto"));
     let running = running.inner().clone();
     in_background(app, running, move |_| {
-        core_list(&path, &ListOptions { password })
+        core_list(&path, &ListOptions { password, encoding })
     })
     .await
 }
@@ -197,11 +199,13 @@ async fn test_archive(
     running: State<'_, Arc<Running>>,
     path: String,
     password: Option<String>,
+    encoding: Option<String>,
 ) -> Result<TestReport, String> {
     let password = password.filter(|p| !p.is_empty());
+    let encoding = encoding.filter(|e| !e.is_empty() && !e.eq_ignore_ascii_case("auto"));
     let running = running.inner().clone();
     in_background(app, running, move |progress| {
-        core_test(&path, &ListOptions { password }, Some(progress))
+        core_test(&path, &ListOptions { password, encoding }, Some(progress))
     })
     .await
 }
@@ -213,8 +217,10 @@ async fn preview_archive_entry(
     path: String,
     entry: String,
     password: Option<String>,
+    encoding: Option<String>,
 ) -> Result<PreviewPayload, String> {
     let password = password.filter(|p| !p.is_empty());
+    let encoding = encoding.filter(|e| !e.is_empty() && !e.eq_ignore_ascii_case("auto"));
     let running = running.inner().clone();
     in_background(app, running, move |_| {
         let mime = image_mime(&entry);
@@ -230,6 +236,7 @@ async fn preview_archive_entry(
                 password,
                 offset: 0,
                 max_bytes,
+                encoding,
             },
         )?;
         let returned_bytes = content.bytes.len();
@@ -356,8 +363,10 @@ async fn extract_archive(
     exact: Option<bool>,
     keep_broken: Option<bool>,
     smart: Option<bool>,
+    encoding: Option<String>,
 ) -> Result<ExtractReport, String> {
     let password = password.filter(|p| !p.is_empty());
+    let encoding = encoding.filter(|e| !e.is_empty() && !e.eq_ignore_ascii_case("auto"));
     let running = running.inner().clone();
     in_background(app, running, move |progress| {
         let opts = ExtractOptions {
@@ -372,6 +381,7 @@ async fn extract_archive(
             },
             keep_broken: keep_broken.unwrap_or(false),
             smart: smart.unwrap_or(false),
+            encoding,
         };
         core_extract(&path, &opts, Some(progress))
     })
@@ -386,8 +396,10 @@ async fn extract_archive_here(
     path: String,
     password: Option<String>,
     keep_broken: Option<bool>,
+    encoding: Option<String>,
 ) -> Result<ExtractReport, String> {
     let password = password.filter(|p| !p.is_empty());
+    let encoding = encoding.filter(|e| !e.is_empty() && !e.eq_ignore_ascii_case("auto"));
     let running = running.inner().clone();
     in_background(app, running, move |progress| {
         let arc_path = Path::new(&path);
@@ -396,6 +408,7 @@ async fn extract_archive_here(
             arc_path,
             &ListOptions {
                 password: password.clone(),
+                encoding: encoding.clone(),
             },
         )?;
         let dest = smart_dest(&info.path, parent, &info.entries, true);
@@ -407,6 +420,7 @@ async fn extract_archive_here(
             match_mode: MatchMode::Auto,
             keep_broken: keep_broken.unwrap_or(false),
             smart: false,
+            encoding,
         };
         core_extract(arc_path, &opts, Some(progress))
     })
@@ -635,7 +649,9 @@ async fn extract_nested_archive(
     path: String,
     entry: String,
     password: Option<String>,
+    encoding: Option<String>,
 ) -> Result<String, String> {
+    let encoding = encoding.filter(|e| !e.is_empty() && !e.eq_ignore_ascii_case("auto"));
     let running = running.inner().clone();
     in_background(app, running, move |progress| {
         let base = std::env::temp_dir().join(format!(
@@ -655,6 +671,7 @@ async fn extract_nested_archive(
             match_mode: MatchMode::Exact,
             keep_broken: false,
             smart: false,
+            encoding,
         };
         core_extract(&path, &opts, Some(progress))?;
         let extracted = base.join(entry.replace('\\', "/").trim_start_matches("./"));

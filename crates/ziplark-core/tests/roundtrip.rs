@@ -136,10 +136,10 @@ fn sevenz_encrypted_roundtrip() {
     // Ziplark encrypts 7z headers too: listing requires the password.
     assert!(matches!(list(&archive, &ListOptions::default()), Err(Error::PasswordRequired)));
     assert!(matches!(
-        list(&archive, &ListOptions { password: Some("nope".into()) }),
+        list(&archive, &ListOptions { password: Some("nope".into()), encoding: None }),
         Err(Error::BadPassword)
     ));
-    let info = list(&archive, &ListOptions { password: Some("s3cret".into()) }).unwrap();
+    let info = list(&archive, &ListOptions { password: Some("s3cret".into()), encoding: None }).unwrap();
     assert!(info.encrypted);
 
     // Missing or empty password -> PasswordRequired without touching dest.
@@ -160,7 +160,7 @@ fn sevenz_encrypted_roundtrip() {
     let err = extract(&archive, &bad, None);
     assert!(matches!(err, Err(Error::BadPassword)), "got {err:?}");
     assert!(matches!(
-        test(&archive, &ListOptions { password: Some("nope".into()) }, None),
+        test(&archive, &ListOptions { password: Some("nope".into()), encoding: None }, None),
         Err(Error::BadPassword)
     ));
 

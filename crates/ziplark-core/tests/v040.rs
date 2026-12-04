@@ -50,6 +50,7 @@ fn read_entry_works_across_formats_with_offset_and_truncation() {
             password: None,
             offset: 10,
             max_bytes: 16,
+            encoding: None,
         };
         let slice = read_entry(&archive, "src/hello.txt", &opts).unwrap();
         assert_eq!(slice.bytes, &payload[10..26], "{ext}: slice mismatch");

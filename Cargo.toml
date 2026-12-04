@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 license = "MIT"
 authors = ["Ziplark contributors"]
@@ -16,7 +16,7 @@ repository = "https://github.com/zhitongblog/ziplark"
 rust-version = "1.80"
 
 [workspace.dependencies]
-ziplark-core = { path = "crates/ziplark-core", version = "0.6.0" }
+ziplark-core = { path = "crates/ziplark-core", version = "0.7.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"

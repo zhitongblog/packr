@@ -63,6 +63,7 @@ COMMON OPTIONS:
         --max-bytes <N>   Maximum bytes to read in `cat` (default: 4 MiB)
         --offset <N>      Byte offset to start reading from in `cat` (default: 0)
         --level <L>       store | fast | default | best (create / add / convert)
+        --encoding <ENC>  Force filename encoding (auto, utf-8, gbk, big5, shift_jis, euc-kr, cp1252, ...)
         --json            Machine-readable JSON output
     -h, --help            Show this help
     -V, --version         Show version
@@ -155,6 +156,7 @@ struct Parsed {
     level: Option<String>,
     split: Option<String>,
     algo: Option<String>,
+    encoding: Option<String>,
     unified: bool,
     json: bool,
 }
@@ -211,6 +213,7 @@ fn parse(args: &[String]) -> anyhow::Result<Parsed> {
             "--level" => p.level = Some(next(args, &mut i, "--level")?),
             "--split" => p.split = Some(next(args, &mut i, "--split")?),
             "--algo" | "--algorithm" => p.algo = Some(next(args, &mut i, "--algo")?),
+            "--encoding" | "--codepage" => p.encoding = Some(next(args, &mut i, "--encoding")?),
             "-u" | "--unified" | "--content" => p.unified = true,
             "--json" => p.json = true,
             s if s.starts_with('-') && s.len() > 1 => {
@@ -261,6 +264,7 @@ fn cmd_list(args: &[String]) -> anyhow::Result<ExitCode> {
         path,
         &ListOptions {
             password: p.password,
+            encoding: p.encoding,
         },
     )?;
 
@@ -312,6 +316,7 @@ fn cmd_extract(args: &[String]) -> anyhow::Result<ExitCode> {
         overwrite: p.overwrite,
         include: p.include,
         smart: p.smart,
+        encoding: p.encoding,
     };
     let mut pr = progress_printer();
     let report = extract(&path, &opts, Some(&mut pr))?;
@@ -355,6 +360,7 @@ fn cmd_cat(args: &[String]) -> anyhow::Result<ExitCode> {
         password: p.password,
         offset: p.offset.unwrap_or(0),
         max_bytes: p.max_bytes.unwrap_or(DEFAULT_READ_MAX_BYTES),
+        encoding: p.encoding,
     };
     let content = read_entry(archive, entry, &opts)?;
     if p.json {
@@ -759,6 +765,7 @@ fn cmd_test(args: &[String]) -> anyhow::Result<ExitCode> {
         path,
         &ListOptions {
             password: p.password,
+            encoding: p.encoding,
         },
         Some(&mut pr),
     )?;
@@ -794,6 +801,7 @@ fn cmd_info(args: &[String]) -> anyhow::Result<ExitCode> {
         path,
         &ListOptions {
             password: p.password,
+            encoding: p.encoding,
         },
     );
 

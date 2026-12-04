@@ -20,6 +20,7 @@
           <button class="tab active" data-view="open" data-i18n="tab_open">Open</button>
           <button class="tab" data-view="create" data-i18n="tab_create">Create</button>
         </nav>
+        <button id="btn-vault" class="ghost small-btn" title="Saved passwords (auto-tried on encrypted archives)" data-i18n="btn_vault">Passwords</button>
         <button id="btn-shell-menu" class="ghost small-btn" title="OS right-click context menu" data-i18n="btn_context_menu">Right-click menu</button>
         <select id="lang-select" class="lang-select" aria-label="Language">
           <option value="en">EN</option>
@@ -80,6 +81,17 @@
             <div class="search-wrap">
               <input id="tree-search" type="search" placeholder="Search or filter entries (e.g. *.txt, docs/)…" data-i18n-placeholder="search_placeholder" autocomplete="off" />
               <button id="btn-grep" class="ghost small-btn" title="Search text inside archive files without extracting" data-i18n="btn_grep">Search contents</button>
+              <select id="encoding-select" class="lang-select" title="Filename encoding (fix garbled CJK/legacy names)" aria-label="Filename encoding">
+                <option value="auto" data-i18n="enc_auto">Encoding: Auto</option>
+                <option value="utf-8">UTF-8</option>
+                <option value="gbk">GBK (简体中文)</option>
+                <option value="big5">Big5 (繁體中文)</option>
+                <option value="shift_jis">Shift-JIS (日本語)</option>
+                <option value="euc-kr">EUC-KR (한국어)</option>
+                <option value="windows-1252">Windows-1252</option>
+                <option value="windows-1251">Windows-1251</option>
+                <option value="ibm866">IBM866</option>
+              </select>
               <span id="tree-filter-count" class="muted small"></span>
             </div>
             <span class="muted small hint-dblclick" data-i18n="dblclick_hint">Double-click a file to preview (or nested archive to open)</span>
@@ -180,6 +192,10 @@
         <h3 data-i18n="pw_required">Password required</h3>
         <p class="muted small" id="pw-modal-msg">This archive is encrypted.</p>
         <input id="pw-input" type="password" placeholder="Password" autocomplete="off" />
+        <label class="pw-remember">
+          <input id="pw-save" type="checkbox" />
+          <span data-i18n="pw_remember">Save to Password Manager (auto-try next time)</span>
+        </label>
         <div class="modal-actions">
           <button id="pw-cancel" class="ghost" data-i18n="btn_cancel">Cancel</button>
           <button id="pw-ok" class="primary" data-i18n="btn_unlock">Unlock</button>
@@ -288,6 +304,24 @@
         </div>
         <div class="preview-body">
           <pre id="hash-output" class="preview-code"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Password Manager (Vault) modal -->
+    <div id="vault-modal" class="modal hidden">
+      <div class="modal-card shell-card">
+        <h3 data-i18n="vault_title">Password Manager</h3>
+        <p class="muted small" data-i18n="vault_desc">Saved passwords are stored locally on this device and tried automatically when opening or extracting encrypted archives.</p>
+        <div class="vault-add-row">
+          <input id="vault-input" type="password" placeholder="Add a password…" data-i18n-placeholder="vault_placeholder" autocomplete="off" />
+          <button id="vault-add" class="primary small-btn" data-i18n="btn_add">Add</button>
+        </div>
+        <div id="vault-list" class="vault-list"></div>
+        <div class="modal-actions">
+          <button id="vault-toggle-vis" class="ghost small-btn" data-i18n="btn_show_pw">Show</button>
+          <button id="vault-clear" class="ghost small-btn" data-i18n="btn_clear">Clear</button>
+          <button id="vault-close" class="primary small-btn" data-i18n="btn_close">Close</button>
         </div>
       </div>
     </div>

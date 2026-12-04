@@ -297,6 +297,7 @@ fn a_header_encrypted_archive_needs_the_password_to_be_listed_at_all() {
 
     let opts = ListOptions {
         password: Some("ziplark".into()),
+        ..ListOptions::default()
     };
     let info = list(fixture("hdrenc.rar"), &opts).unwrap();
     assert!(info.attributes.encrypted_headers);
@@ -380,7 +381,8 @@ fn a_data_encrypted_archive_lists_freely_and_requires_password_for_content() {
         test(
             fixture("enc.rar"),
             &ListOptions {
-                password: Some("nope".into())
+                password: Some("nope".into()),
+                ..ListOptions::default()
             },
             None
         ),

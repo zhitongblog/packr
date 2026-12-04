@@ -44,6 +44,7 @@ pub fn extract_here_batch(
             path,
             &ListOptions {
                 password: password.clone(),
+                encoding: None,
             },
         ) {
             Ok(info) => smart_dest(&info.path, parent, &info.entries, true),
@@ -60,6 +61,7 @@ pub fn extract_here_batch(
             match_mode: MatchMode::Auto,
             keep_broken,
             smart: false,
+            encoding: None,
         };
         match extract(path, &opts, None) {
             Ok(r) => reports.push(r),

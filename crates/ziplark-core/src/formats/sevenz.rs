@@ -774,7 +774,8 @@ mod tests {
             test(
                 &archive_path,
                 &ListOptions {
-                    password: Some("wrong".into())
+                    password: Some("wrong".into()),
+                    encoding: None,
                 },
                 &mut |_| true
             ),

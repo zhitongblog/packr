@@ -51,13 +51,23 @@ fn ts(dt: Option<zip::DateTime>) -> Option<i64> {
 /// so every name is sampled before any is decoded: more bytes make the encoding
 /// guess markedly better than judging one short filename at a time.
 fn decode_names<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<Vec<String>> {
-    Ok(read_directory(archive)?.0)
+    decode_names_with(archive, None)
+}
+
+fn decode_names_with<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    encoding: Option<&str>,
+) -> Result<Vec<String>> {
+    Ok(read_directory(archive, encoding)?.0)
 }
 
 /// Decoded entry names plus the archive's total uncompressed size, both read
 /// from the central directory in one pass. The size lets extraction report a
 /// real percentage instead of an endless spinner.
-fn read_directory<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<(Vec<String>, u64)> {
+fn read_directory<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    encoding: Option<&str>,
+) -> Result<(Vec<String>, u64)> {
     let mut raw = Vec::with_capacity(archive.len());
     let mut total_size = 0u64;
     for i in 0..archive.len() {
@@ -65,14 +75,14 @@ fn read_directory<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<(Vec<St
         total_size += e.size();
         raw.push(e.name_raw().to_vec());
     }
-    let mut decoder = NameDecoder::new();
+    let mut decoder = NameDecoder::with_override(encoding)?;
     for name in &raw {
         decoder.sample(name);
     }
     Ok((raw.iter().map(|n| decoder.decode(n)).collect(), total_size))
 }
 
-pub fn list(path: &Path, fmt: Format, _opts: &ListOptions) -> Result<ArchiveInfo> {
+pub fn list(path: &Path, fmt: Format, opts: &ListOptions) -> Result<ArchiveInfo> {
     let set = VolumeSet::inspect(path);
     let reader = match VolumeReader::open_zip(&set) {
         Ok(r) => r,
@@ -99,7 +109,7 @@ pub fn list(path: &Path, fmt: Format, _opts: &ListOptions) -> Result<ArchiveInfo
     // anything that is not UTF-8 is read leniently rather than dropped.
     let comment = Some(String::from_utf8_lossy(archive.comment()).trim().to_string())
         .filter(|c| !c.is_empty());
-    let names = decode_names(&mut archive)?;
+    let names = decode_names_with(&mut archive, opts.encoding.as_deref())?;
     let mut entries = Vec::with_capacity(archive.len());
     let mut total_size = 0u64;
     let mut total_compressed = 0u64;
@@ -143,7 +153,7 @@ pub fn extract(path: &Path, opts: &ExtractOptions, progress: ProgressFn) -> Resu
     let set = VolumeSet::inspect(path);
     let reader = VolumeReader::open_zip(&set)?;
     let mut archive = ZipArchive::new(reader).map_err(map_zip_err)?;
-    let (names, bytes_total) = read_directory(&mut archive)?;
+    let (names, bytes_total) = read_directory(&mut archive, opts.encoding.as_deref())?;
     let selector = opts.selector();
     let pw = opts.password.as_deref().filter(|p| !p.is_empty());
 
@@ -257,7 +267,7 @@ pub fn test(path: &Path, opts: &ListOptions, progress: ProgressFn) -> Result<Tes
     let set = VolumeSet::inspect(path);
     let reader = VolumeReader::open_zip(&set)?;
     let mut archive = ZipArchive::new(reader).map_err(map_zip_err)?;
-    let names = decode_names(&mut archive)?;
+    let names = decode_names_with(&mut archive, opts.encoding.as_deref())?;
     let total = archive.len() as u64;
     let pw = opts.password.as_deref().filter(|p| !p.is_empty());
     let mut bad = Vec::new();
@@ -488,7 +498,7 @@ pub fn read_entry(path: &Path, entry_path: &str, opts: &ReadOptions) -> Result<E
     let set = VolumeSet::inspect(path);
     let reader = VolumeReader::open_zip(&set)?;
     let mut archive = ZipArchive::new(reader).map_err(map_zip_err)?;
-    let names = decode_names(&mut archive)?;
+    let names = decode_names_with(&mut archive, opts.encoding.as_deref())?;
     let target = entry_path.replace('\\', "/");
     let target = target.trim_start_matches("./").trim_end_matches('/');
 

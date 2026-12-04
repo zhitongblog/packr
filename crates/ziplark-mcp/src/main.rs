@@ -355,7 +355,13 @@ fn call_info(args: &Value) -> Result<String, String> {
             // Reading the headers is what makes this worth calling: volumes,
             // solidity, a comment, whether the set is complete. An archive we
             // cannot open still reports its format, with the reason attached.
-            match list(path, &ListOptions { password: opt_str(args, "password") }) {
+            match list(
+                path,
+                &ListOptions {
+                    password: opt_str(args, "password"),
+                    encoding: opt_str(args, "encoding"),
+                },
+            ) {
                 Ok(info) => {
                     out["entries"] = json!(info.entries.len());
                     out["total_size"] = json!(info.total_size);
@@ -391,7 +397,13 @@ const LIST_MAX_LIMIT: usize = 2000;
 
 fn call_list(args: &Value) -> Result<String, String> {
     let path = str_arg(args, "path")?;
-    let info = list(path, &ListOptions { password: opt_str(args, "password") })
+    let info = list(
+        path,
+        &ListOptions {
+            password: opt_str(args, "password"),
+            encoding: opt_str(args, "encoding"),
+        },
+    )
         .map_err(|e| e.to_string())?;
 
     let offset = args.get("offset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
@@ -533,7 +545,14 @@ const TEST_MAX_LISTED_BAD: usize = 50;
 
 fn call_test(args: &Value) -> Result<String, String> {
     let path = str_arg(args, "path")?;
-    let report = test(path, &ListOptions { password: opt_str(args, "password") }, None)
+    let report = test(
+        path,
+        &ListOptions {
+            password: opt_str(args, "password"),
+            encoding: opt_str(args, "encoding"),
+        },
+        None,
+    )
         .map_err(|e| e.to_string())?;
 
     let bad_total = report.bad_entries.len();
@@ -570,6 +589,7 @@ fn call_extract(args: &Value) -> Result<String, String> {
         match_mode: if exact { MatchMode::Exact } else { MatchMode::Auto },
         keep_broken: args.get("keep_broken").and_then(|v| v.as_bool()).unwrap_or(false),
         smart: args.get("smart").and_then(|v| v.as_bool()).unwrap_or(false),
+        encoding: opt_str(args, "encoding"),
     };
     let report = extract(path, &opts, None).map_err(|e| e.to_string())?;
 
@@ -645,6 +665,7 @@ fn call_read(args: &Value) -> Result<String, String> {
         password: opt_str(args, "password"),
         offset,
         max_bytes,
+        encoding: opt_str(args, "encoding"),
     };
     let content = read_entry(path, entry, &opts).map_err(|e| e.to_string())?;
     let returned_bytes = content.bytes.len() as u64;

@@ -3,7 +3,7 @@
   "name": "io.github.zhitongblog/ziplark",
   "title": "Ziplark",
   "description": "Archive server: grep, diff, hash, read, extract, edit, convert & create ZIP, 7z, tar, RAR, ISO, DEB, RPM, PKG, XAR, CAB.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "repository": {
     "url": "https://github.com/zhitongblog/ziplark",
     "source": "github"
@@ -12,8 +12,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/zhitongblog/ziplark/releases/download/v0.6.0/ziplark-mcp-0.6.0.mcpb",
-      "fileSha256": "38974236063d3f42e3cf5ba6e57c3c7c96dc6c886b8b59cc58547ba311be42ef",
+      "identifier": "https://github.com/zhitongblog/ziplark/releases/download/v0.7.0/ziplark-mcp-0.7.0.mcpb",
+      "fileSha256": "86566d3943b7627b6dc290816065c9fa6c36ff7945708eb01e11a00e0995f301",
       "transport": {
         "type": "stdio"
       }

@@ -4,7 +4,7 @@
 # Usage: scripts/generate-winget.sh [tag] [out_dir]
 # Example: scripts/generate-winget.sh v0.6.0 ./dist-winget
 #
-# Submit the generated manifests/z/Ziplark/Ziplark/<version>/ folder as a PR
+# Submit the generated manifests/z/zhitongblog/Ziplark/<version>/ folder as a PR
 # to https://github.com/microsoft/winget-pkgs (or run `wingetcreate submit`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,8 +14,8 @@ TAG="${1:-v$VERSION}"
 VER="${TAG#v}"
 REPO="${GITHUB_REPOSITORY:-zhitongblog/ziplark}"
 OUT_BASE="${2:-./dist-winget}"
-PKG_ID="Ziplark.Ziplark"
-OUT_DIR="${OUT_BASE}/manifests/z/Ziplark/Ziplark/${VER}"
+PKG_ID="zhitongblog.Ziplark"
+OUT_DIR="${OUT_BASE}/manifests/z/zhitongblog/Ziplark/${VER}"
 
 EXE_NAME="Ziplark_${VER}_x64-setup.exe"
 EXE_URL="https://github.com/${REPO}/releases/download/${TAG}/${EXE_NAME}"
